@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel 準確率計算器</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --sub: #6b7280;
+      --line: #e5e7eb;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --good: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+    }
+    .subtitle {
+      color: var(--sub);
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+      margin-bottom: 18px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      align-items: end;
+    }
+    .field { grid-column: span 4; }
+    .field.wide { grid-column: span 6; }
+    .field.full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--sub);
+      font-weight: 600;
+    }
+    input[type="file"], input[type="number"], select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      background: white;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+    .btn.secondary {
+      background: #111827;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .sheet-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .tag {
+      background: var(--accent-soft);
+      color: #1d4ed8;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      background: #fcfcff;
+    }
+    .stat .k {
+      font-size: 13px;
+      color: var(--sub);
+      margin-bottom: 8px;
+    }
+    .stat .v {
+      font-size: 28px;
+      font-weight: 800;
+    }
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-top: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+      background: white;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 14px;
+      vertical-align: top;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+    }
+    .muted { color: var(--sub); }
+    .success { color: var(--good); font-weight: 700; }
+    .hint {
+      font-size: 13px;
+      color: var(--sub);
+      line-height: 1.6;
+      margin-top: 8px;
+    }
+    .empty {
+      color: var(--sub);
+      text-align: center;
+      padding: 36px 16px;
+    }
+    @media (max-width: 900px) {
+      .field, .field.wide { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Excel 準確率計算器</h1>
+    <div class="subtitle">
+      上傳 Excel 後，系統會讀取 QA 工作表與答題人工作表，依照你提供的規則自動計算：<br>
+      原始分數 = C:F 與 QA 比對相同的欄位數 + G 欄分數；每題準確率 = 原始分數 ÷ 滿分；整體準確率 = 平均每題準確率。
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="field wide">
+          <label for="fileInput">上傳 Excel 檔案</label>
+          <input id="fileInput" type="file" accept=".xlsx,.xls" />
+        </div>
+        <div class="field">
+          <label for="fullScore">每題滿分</label>
+          <input id="fullScore" type="number" value="5" min="1" step="1" />
+        </div>
+        <div class="field">
+          <button id="loadExampleBtn" class="btn secondary" type="button">載入這份範例設定</button>
+        </div>
+      </div>
+      <div id="sheetNames" class="sheet-list"></div>
+      <div class="hint">
+        這個網站完全在瀏覽器本地端運算，不會把你的 Excel 上傳到伺服器。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="field wide">
+          <label for="qaSheet">QA 答案工作表</label>
+          <select id="qaSheet"></select>
+        </div>
+        <div class="field wide">
+          <label for="answerSheets">答題人工作表（可多選）</label>
+          <select id="answerSheets" multiple size="6"></select>
+        </div>
+        <div class="field">
+          <label for="startRow">開始列</label>
+          <input id="startRow" type="number" value="2" min="1" step="1" />
+        </div>
+        <div class="field">
+          <label for="endRow">結束列（留空 = 自動）</label>
+          <input id="endRow" type="number" min="1" step="1" />
+        </div>
+        <div class="field full">
+          <button id="calculateBtn" class="btn" type="button" disabled>開始計算</button>
+        </div>
+      </div>
+      <div class="hint">
+        預設會使用 C:F 逐欄比對 QA，並把答題人工作表的 G 欄加到原始分數中。計算結果會顯示每一題準確率與整體準確率。
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const qaSheetSelect = document.getElementById('qaSheet');
+    const answerSheetsSelect = document.getElementById('answerSheets');
+    const fullScoreInput = document.getElementById('fullScore');
+    const startRowInput = document.getElementById('startRow');
+    const endRowInput = document.getElementById('endRow');
+    const calculateBtn = document.getElementById('calculateBtn');
+    const resultsEl = document.getElementById('results');
+    const sheetNamesEl = document.getElementById('sheetNames');
+    const loadExampleBtn = document.getElementById('loadExampleBtn');
+
+    let workbook = null;
+
+    function colToIndex(col) {
+      let index = 0;
+      for (let i = 0; i < col.length; i++) {
+        index = index * 26 + (col.charCodeAt(i) - 64);
+      }
+      return index - 1;
+    }
+
+    function cellValue(sheet, col, row) {
+      const address = XLSX.utils.encode_cell({ c: colToIndex(col), r: row - 1 });
+      const cell = sheet[address];
+      if (!cell) return '';
+      return cell.v ?? '';
+    }
+
+    function normalize(v) {
+      return String(v ?? '').trim();
+    }
+
+    function populateSheetSelectors(sheetNames) {
+      qaSheetSelect.innerHTML = '';
+      answerSheetsSelect.innerHTML = '';
+      sheetNamesEl.innerHTML = '';
+
+      sheetNames.forEach(name => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = name;
+        sheetNamesEl.appendChild(tag);
+
+        const qaOption = document.createElement('option');
+        qaOption.value = name;
+        qaOption.textContent = name;
+        qaSheetSelect.appendChild(qaOption);
+
+        const answerOption = document.createElement('option');
+        answerOption.value = name;
+        answerOption.textContent = name;
+        answerSheetsSelect.appendChild(answerOption);
+      });
+
+      calculateBtn.disabled = false;
+    }
+
+    function autoDetectExampleSheets(sheetNames) {
+      const qaCandidate = sheetNames.find(name => /qa/i.test(name) && /test/i.test(name))
+        || sheetNames.find(name => /qa/i.test(name))
+        || sheetNames[0];
+      qaSheetSelect.value = qaCandidate;
+
+      [...answerSheetsSelect.options].forEach(opt => {
+        const isAnswerSheet = opt.value !== qaCandidate && !/统计|統計|summary/i.test(opt.value);
+        opt.selected = isAnswerSheet && (/tiffany|\(z\)|\bz\b/i.test(opt.value) || /test/i.test(opt.value));
+      });
+    }
+
+    function getSelectedValues(selectEl) {
+      return [...selectEl.options].filter(o => o.selected).map(o => o.value);
+    }
+
+    function mean(values) {
+      if (!values.length) return 0;
+      return values.reduce((sum, n) => sum + n, 0) / values.length;
+    }
+
+    function formatPercent(value) {
+      return `${(value * 100).toFixed(2)}%`;
+    }
+
+    function detectLastRow(sheet, startRow) {
+      const ref = sheet['!ref'];
+      if (!ref) return startRow;
+      const range = XLSX.utils.decode_range(ref);
+      return range.e.r + 1;
+    }
+
+    function calculateForSheet(qaSheetName, answerSheetName, fullScore, startRow, endRow) {
+      const qaSheet = workbook.Sheets[qaSheetName];
+      const answerSheet = workbook.Sheets[answerSheetName];
+      const rows = [];
+
+      for (let row = startRow; row <= endRow; row++) {
+        const query = normalize(cellValue(answerSheet, 'A', row));
+        const hasContent = query || normalize(cellValue(answerSheet, 'B', row)) || normalize(cellValue(answerSheet, 'C', row));
+        if (!hasContent) continue;
+
+        let matchCount = 0;
+        ['C', 'D', 'E', 'F'].forEach(col => {
+          if (normalize(cellValue(answerSheet, col, row)) === normalize(cellValue(qaSheet, col, row))) {
+            matchCount += 1;
+          }
+        });
+
+        const gScoreRaw = Number(cellValue(answerSheet, 'G', row));
+        const gScore = Number.isFinite(gScoreRaw) ? gScoreRaw : 0;
+        const rawScore = matchCount + gScore;
+        const accuracy = fullScore === 0 ? 0 : rawScore / fullScore;
+
+        rows.push({
+          row,
+          query,
+          matchCount,
+          gScore,
+          rawScore,
+          accuracy
+        });
+      }
+
+      return {
+        answerSheetName,
+        totalQuestions: rows.length,
+        overallAccuracy: mean(rows.map(r => r.accuracy)),
+        rows
+      };
+    }
+
+    function renderResults(results) {
+      if (!results.length) {
+        resultsEl.innerHTML = '<div class="card empty">沒有可顯示的結果。</div>';
+        return;
+      }
+
+      resultsEl.innerHTML = results.map(result => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0 0 8px;">${result.answerSheetName}</h2>
+              <div class="muted">已計算 ${result.totalQuestions} 題</div>
+            </div>
+            <div class="success">整體準確率：${formatPercent(result.overallAccuracy)}</div>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <div class="k">整體準確率</div>
+              <div class="v">${formatPercent(result.overallAccuracy)}</div>
+            </div>
+            <div class="stat">
+              <div class="k">總題數</div>
+              <div class="v">${result.totalQuestions}</div>
+            </div>
+            <div class="stat">
+              <div class="k">平均原始分數</div>
+              <div class="v">${mean(result.rows.map(r => r.rawScore)).toFixed(2)}</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>列號</th>
+                  <th>搜索詞</th>
+                  <th>C:F 比對相同數</th>
+                  <th>G 欄分數</th>
+                  <th>原始分數</th>
+                  <th>每題準確率</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${result.rows.map(r => `
+                  <tr>
+                    <td>${r.row}</td>
+                    <td>${r.query || '<span class="muted">(空白)</span>'}</td>
+                    <td>${r.matchCount}</td>
+                    <td>${r.gScore}</td>
+                    <td>${r.rawScore}</td>
+                    <td>${formatPercent(r.accuracy)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    fileInput.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const data = await file.arrayBuffer();
+      workbook = XLSX.read(data, { type: 'array' });
+      populateSheetSelectors(workbook.SheetNames);
+      autoDetectExampleSheets(workbook.SheetNames);
+      resultsEl.innerHTML = '<div class="card empty">Excel 已載入，請確認工作表與參數後按「開始計算」。</div>';
+    });
+
+    loadExampleBtn.addEventListener('click', () => {
+      if (!workbook) {
+        resultsEl.innerHTML = '<div class="card empty">請先上傳 Excel 檔案，再載入範例設定。</div>';
+        return;
+      }
+      autoDetectExampleSheets(workbook.SheetNames);
+      fullScoreInput.value = 5;
+      startRowInput.value = 2;
+      endRowInput.value = workbook.Sheets[qaSheetSelect.value] ? detectLastRow(workbook.Sheets[qaSheetSelect.value], 2) : '';
+      resultsEl.innerHTML = '<div class="card empty">已套用這份範例的預設設定，現在可以直接開始計算。</div>';
+    });
+
+    calculateBtn.addEventListener('click', () => {
+      if (!workbook) {
+        resultsEl.innerHTML = '<div class="card empty">請先上傳 Excel 檔案。</div>';
+        return;
+      }
+
+      const qaSheet = qaSheetSelect.value;
+      const answerSheets = getSelectedValues(answerSheetsSelect);
+      const fullScore = Number(fullScoreInput.value) || 5;
+      const startRow = Number(startRowInput.value) || 2;
+      const qaWorksheet = workbook.Sheets[qaSheet];
+      const detectedEndRow = detectLastRow(qaWorksheet, startRow);
+      const endRow = Number(endRowInput.value) || detectedEndRow;
+
+      if (!qaSheet || !answerSheets.length) {
+        resultsEl.innerHTML = '<div class="card empty">請至少選 1 個 QA 工作表與 1 個答題人工作表。</div>';
+        return;
+      }
+
+      const results = answerSheets.map(sheetName => calculateForSheet(qaSheet, sheetName, fullScore, startRow, endRow));
+      renderResults(results);
+    });
+  </script>
+</body>
+</html>
