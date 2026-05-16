@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hans">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Excel 準確率計算器 v2</title>
+  <title>QA Accuracy Calculator</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -22,25 +22,23 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
     .wrap {
       max-width: 1280px;
       margin: 0 auto;
       padding: 24px 18px 48px;
     }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
     h1 { margin: 0 0 6px; font-size: 30px; }
     .subtitle { color: var(--sub); line-height: 1.65; margin-bottom: 18px; }
-    .version {
-      display: inline-block;
-      font-size: 12px;
-      color: var(--accent);
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      padding: 4px 8px;
-      border-radius: 999px;
-      margin-bottom: 14px;
-    }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -56,7 +54,7 @@
     }
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0,1fr));
+      grid-template-columns: repeat(3, minmax(0,1fr));
       gap: 12px;
     }
     .field label {
@@ -73,9 +71,7 @@
       font-size: 14px;
       background: #fff;
     }
-    .multi-select {
-      min-height: 140px;
-    }
+    .multi-select { min-height: 140px; }
     .btn-row {
       display: flex;
       flex-wrap: wrap;
@@ -98,6 +94,26 @@
       border: 1px solid #c7d2fe;
     }
     button:disabled { opacity: .55; cursor: not-allowed; }
+    .lang-switch {
+      display: inline-flex;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .lang-switch button {
+      background: transparent;
+      color: var(--text);
+      border: 0;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .lang-switch button.active {
+      background: var(--accent);
+      color: #fff;
+    }
     .helper { color: var(--sub); font-size: 13px; line-height: 1.6; margin-top: 8px; }
     .message { margin-top: 10px; font-size: 14px; }
     .message.ok { color: var(--good); }
@@ -158,46 +174,72 @@
       border: 1px solid var(--line);
       border-radius: 14px;
     }
-    .pill {
-      display: inline-block;
-      border: 1px solid #d1d5db;
-      border-radius: 999px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: var(--sub);
-      margin-right: 6px;
-      margin-bottom: 6px;
-    }
+    .lang-zh, .lang-en { display: none; }
+    body[data-lang="zh"] .lang-zh { display: inline; }
+    body[data-lang="zh"] .block-zh { display: block; }
+    body[data-lang="en"] .lang-en { display: inline; }
+    body[data-lang="en"] .block-en { display: block; }
+    .block-zh, .block-en { display: none; }
+    
+    .accuracy-good { color: #059669; font-weight: 700; }
+    .accuracy-bad { color: #b91c1c; font-weight: 700; }
+    .row-bad { background: rgba(185, 28, 28, 0.08); }
+    .row-good { background: rgba(5, 150, 105, 0.05); }
+
     @media (max-width: 900px) {
       .grid, .stats, .grid-2 { grid-template-columns: 1fr; }
       .wrap { padding: 16px 12px 36px; }
+      .topbar { align-items: flex-start; }
     }
   </style>
 </head>
-<body>
+<body data-lang="zh">
   <div class="wrap">
-    <div class="version">v2 重新製作版｜可自訂欄位範圍與公式</div>
-    <h1>Excel 準確率計算器</h1>
+    <div class="topbar">
+      <div>
+        <h1>
+          <span class="lang-zh">QA 准确率计算器</span>
+          <span class="lang-en">QA Accuracy Calculator</span>
+        </h1>
+      </div>
+      <div class="lang-switch" aria-label="Language switcher">
+        <button type="button" id="langZh" class="active">简体中文</button>
+        <button type="button" id="langEn">English</button>
+      </div>
+    </div>
+
     <div class="subtitle">
-      上傳 Excel 後，選擇 QA 工作表與答題人工作表，並自行設定：比對起始欄、比對結束欄、額外分數欄、滿分、開始列與結束列。<br>
-      目前公式：<strong>原始分數 = 指定範圍內與 QA 相同的欄位數 + 額外分數欄；每題準確率 = 原始分數 / 滿分</strong>。
+      <div class="block-zh">
+        上传 Excel 后，选择 QA 工作表和答题人工作表，并自行设置：比对起始列、比对结束列、额外分数列、满分、开始行和结束行。<br>
+        当前公式：<strong>原始分数 = 指定范围内与 QA 相同的列数 + 额外分数列；每题准确率 = 原始分数 / 满分</strong>。
+      </div>
+      <div class="block-en">
+        After uploading an Excel file, select the QA sheet and answer sheet(s), then set the start column, end column, extra score column, full score, start row, and end row.<br>
+        Current formula: <strong>Raw Score = Number of matched cells in the selected range + Extra Score; Accuracy per Question = Raw Score / Full Score</strong>.
+      </div>
     </div>
 
     <div class="card">
       <div class="grid-2">
         <div class="field">
-          <label>上傳 Excel 檔案</label>
+          <label>
+            <span class="lang-zh">上传 Excel 文件</span>
+            <span class="lang-en">Upload Excel File</span>
+          </label>
           <input type="file" id="fileInput" accept=".xlsx,.xls" />
         </div>
         <div class="field">
-          <label>每題滿分</label>
+          <label>
+            <span class="lang-zh">每题满分</span>
+            <span class="lang-en">Full Score per Question</span>
+          </label>
           <input type="number" id="fullScore" value="5" min="1" step="0.01" />
         </div>
       </div>
 
       <div class="btn-row">
-        <button type="button" class="light" id="preset1Btn">載入範例 1：C:F + G ÷ 5</button>
-        <button type="button" class="light" id="preset2Btn">載入範例 2：B:R + U ÷ 19</button>
+        <button type="button" class="light" id="preset1Btn"></button>
+        <button type="button" class="light" id="preset2Btn"></button>
       </div>
       <div id="loadMessage" class="message"></div>
     </div>
@@ -205,51 +247,47 @@
     <div class="card">
       <div class="grid">
         <div class="field">
-          <label>QA 工作表</label>
+          <label><span class="lang-zh">QA 工作表</span><span class="lang-en">QA Sheet</span></label>
           <select id="qaSheet"></select>
         </div>
         <div class="field">
-          <label>答題人工作表（可多選）</label>
+          <label><span class="lang-zh">答题人工作表（可多选）</span><span class="lang-en">Answer Sheet(s) (Multiple Select)</span></label>
           <select id="answerSheets" class="multi-select" multiple></select>
         </div>
         <div class="field">
-          <label>比對起始欄</label>
-          <input type="text" id="startCol" value="C" placeholder="例如 C" />
+          <label><span class="lang-zh">比对起始列</span><span class="lang-en">Start Column</span></label>
+          <input type="text" id="startCol" value="C" />
         </div>
         <div class="field">
-          <label>比對結束欄</label>
-          <input type="text" id="endCol" value="F" placeholder="例如 F" />
+          <label><span class="lang-zh">比对结束列</span><span class="lang-en">End Column</span></label>
+          <input type="text" id="endCol" value="F" />
         </div>
         <div class="field">
-          <label>額外分數欄</label>
-          <input type="text" id="extraCol" value="G" placeholder="例如 G 或 U" />
+          <label><span class="lang-zh">额外分数列（选填）</span><span class="lang-en">Extra Score Column (Optional)</span></label>
+          <input type="text" id="extraCol" value="G" />
         </div>
         <div class="field">
-          <label>開始列</label>
+          <label><span class="lang-zh">开始行</span><span class="lang-en">Start Row</span></label>
           <input type="number" id="startRow" value="2" min="1" />
         </div>
         <div class="field">
-          <label>結束列（留白＝自動抓到最後一列）</label>
-          <input type="number" id="endRow" placeholder="例如 83" min="1" />
+          <label><span class="lang-zh">结束行（留空＝自动抓到最后一行）</span><span class="lang-en">End Row (Blank = Auto-detect last row)</span></label>
+          <input type="number" id="endRow" min="1" />
         </div>
         <div class="field">
-          <label>搜尋詞欄位（顯示用）</label>
-          <input type="text" id="queryCol" value="A" placeholder="例如 A" />
+          <label><span class="lang-zh">搜索词列（仅显示）</span><span class="lang-en">Query Column (Display Only)</span></label>
+          <input type="text" id="queryCol" value="A" />
         </div>
       </div>
 
-      <div class="formula" id="formulaBox">
-        原始分數 = 指定範圍內與 QA 相同的欄位數 + 額外分數欄<br>
-        每題準確率 = 原始分數 / 滿分<br>
-        整體準確率 = AVERAGE（每題準確率）
-      </div>
+      <div class="formula" id="formulaBox"></div>
 
-      <div class="helper">
-        額外分數欄若是數字，會直接使用；若是像「1分」這種文字，會自動抓其中的數字；空白會視為 0。
-      </div>
+      <div class="helper" id="extraHelp"></div>
 
       <div class="btn-row">
-        <button type="button" id="calcBtn" disabled>開始計算</button>
+        <button type="button" id="calcBtn" disabled></button>
+        <button type="button" class="secondary" id="exportBtn" disabled></button>
+        <button type="button" class="light" id="toggleErrorsBtn">只看错误 Case</button>
       </div>
       <div id="calcMessage" class="message"></div>
     </div>
@@ -259,6 +297,8 @@
 
   <script>
     let workbook = null;
+    let showErrorsOnly = false;
+    let currentLang = 'zh';
 
     const fileInput = document.getElementById('fileInput');
     const qaSheet = document.getElementById('qaSheet');
@@ -271,9 +311,21 @@
     const endRow = document.getElementById('endRow');
     const queryCol = document.getElementById('queryCol');
     const calcBtn = document.getElementById('calcBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const toggleErrorsBtn = document.getElementById('toggleErrorsBtn');
     const results = document.getElementById('results');
     const loadMessage = document.getElementById('loadMessage');
     const calcMessage = document.getElementById('calcMessage');
+    const formulaBox = document.getElementById('formulaBox');
+    const extraHelp = document.getElementById('extraHelp');
+    const langZh = document.getElementById('langZh');
+    const langEn = document.getElementById('langEn');
+    const preset1Btn = document.getElementById('preset1Btn');
+    const preset2Btn = document.getElementById('preset2Btn');
+
+    function t(zh, en) {
+      return currentLang === 'zh' ? zh : en;
+    }
 
     function setMessage(el, text, cls='') {
       el.className = 'message ' + cls;
@@ -286,7 +338,7 @@
 
     function colToIndex(col) {
       const c = normalizeCol(col);
-      if (!/^[A-Z]+$/.test(c)) throw new Error(`欄位格式不正確：${col}`);
+      if (!/^[A-Z]+$/.test(c)) throw new Error(t(`列格式不正确：${col}`, `Invalid column format: ${col}`));
       let index = 0;
       for (let i = 0; i < c.length; i++) {
         index = index * 26 + (c.charCodeAt(i) - 64);
@@ -321,7 +373,8 @@
         let hasValue = false;
         const checkIndexes = [];
         for (let c = startIdx; c <= endIdx; c++) checkIndexes.push(c);
-        checkIndexes.push(queryIdx, extraIdx);
+        checkIndexes.push(queryIdx);
+        if (extraIdx !== null && extraIdx !== undefined) checkIndexes.push(extraIdx);
         for (const idx of checkIndexes) {
           const value = row[idx];
           if (value !== '' && value !== null && value !== undefined) {
@@ -352,13 +405,284 @@
       const qaDefault = names.find(n => /QA/i.test(n)) || names[0] || '';
       qaSheet.value = qaDefault;
       Array.from(answerSheets.options).forEach(opt => {
-        if (opt.value !== qaDefault && !/统计|統計/i.test(opt.value)) {
+        if (opt.value !== qaDefault && !/统计|統计|統計|Summary/i.test(opt.value)) {
           opt.selected = /\(|（?(Z|Tiffany)\)?/i.test(opt.value);
         }
       });
     }
 
-    document.getElementById('preset1Btn').addEventListener('click', () => {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderStaticText() {
+      document.body.setAttribute('data-lang', currentLang);
+      document.documentElement.lang = currentLang === 'zh' ? 'zh-Hans' : 'en';
+      langZh.classList.toggle('active', currentLang === 'zh');
+      langEn.classList.toggle('active', currentLang === 'en');
+
+      preset1Btn.textContent = t('加载示例 1：C:F + G ÷ 5', 'Load Example 1: C:F + G ÷ 5');
+      preset2Btn.textContent = t('加载示例 2：B:R + U ÷ 19', 'Load Example 2: B:R + U ÷ 19');
+      calcBtn.textContent = t('开始计算', 'Calculate');
+      exportBtn.textContent = t('导出结果', 'Export Results');
+      toggleErrorsBtn.textContent = showErrorsOnly
+        ? t('显示全部 Case', 'Show All Cases')
+        : t('只看错误 Case', 'Show Error Cases Only');
+
+      startCol.placeholder = t('例如 C', 'e.g. C');
+      endCol.placeholder = t('例如 F', 'e.g. F');
+      extraCol.placeholder = t('例如 G 或 U；留空则自动按 0', 'e.g. G or U; leave blank for 0');
+      endRow.placeholder = t('例如 83', 'e.g. 83');
+      queryCol.placeholder = t('例如 A', 'e.g. A');
+
+      formulaBox.innerHTML = currentLang === 'zh'
+        ? '原始分数 = 指定范围内与 QA 相同的列数 + 额外分数列<br>每题准确率 = 原始分数 / 满分<br>整体准确率 = AVERAGE（每题准确率）'
+        : 'Raw Score = Number of matched cells in the selected range + Extra Score<br>Accuracy per Question = Raw Score / Full Score<br>Overall Accuracy = AVERAGE(Accuracy per Question)';
+
+      extraHelp.textContent = currentLang === 'zh'
+        ? '额外分数列为选填；有填就正常加分，没填会自动按 0。若单元格内容是数字，会直接使用；若是像“1分”这样的文字，也会自动提取其中的数字。'
+        : 'The extra score column is optional. If provided, the value will be added normally; if left blank, it will automatically be treated as 0. Numeric values are used directly, and text such as "1 point" will also be parsed for numbers.';
+    }
+
+
+    function updateTargetStatus(card, overallValue) {
+      const targetInput = card.querySelector('.target-input');
+      const statusEl = card.querySelector('.target-status');
+      const targetSummaryEl = card.querySelector('.target-summary');
+
+      const target = Number(targetInput.value || 0);
+      const met = overallValue >= target;
+
+      targetSummaryEl.textContent = `${target.toFixed(2)}%`;
+      statusEl.textContent = met
+        ? t('已达标', 'Target Met')
+        : t('未达标', 'Target Not Met');
+
+      statusEl.style.color = met ? '#059669' : '#b91c1c';
+
+      card.dataset.target = target;
+      card.dataset.targetMet = met ? 'true' : 'false';
+    }
+
+    function renderResults(cardsData) {
+      results.innerHTML = '';
+      cardsData.forEach(({ answerName, detailRows, overall, avgRaw, avgFinal, fullScoreNum, extraIdx, targetAccuracyNum, targetMet }) => {
+        const ruleText = currentLang === 'zh'
+          ? `已计算 ${detailRows.length} 题 | 规则：原始分数 = ${escapeHtml(normalizeCol(startCol.value))}:${escapeHtml(normalizeCol(endCol.value))} 匹配数量${extraIdx !== null ? ' + ' + escapeHtml(normalizeCol(extraCol.value)) + ' 列分数' : ''}；每题准确率 = 原始分数 ÷ ${fullScoreNum}`
+          : `Calculated ${detailRows.length} questions | Rule: Raw Score = Match Count in ${escapeHtml(normalizeCol(startCol.value))}:${escapeHtml(normalizeCol(endCol.value))}${extraIdx !== null ? ' + Extra Score from column ' + escapeHtml(normalizeCol(extraCol.value)) : ''}; Accuracy per Question = Raw Score ÷ ${fullScoreNum}`;
+
+        const extraHeader = extraIdx !== null
+          ? (currentLang === 'zh' ? `${escapeHtml(normalizeCol(extraCol.value))} 列分数` : `${escapeHtml(normalizeCol(extraCol.value))} Extra Score`)
+          : t('额外分数', 'Extra Score');
+        const statusText = targetMet ? t('已达标', 'Target Met') : t('未达标', 'Target Not Met');
+
+        const card = document.createElement('div');
+        card.className = 'card result-card';
+        card.innerHTML = `
+          <h2>
+            <span>${escapeHtml(answerName)}</span>
+            <span class="big-acc">${t('整体准确率', 'Overall Accuracy')}: ${(overall * 100).toFixed(2)}%</span>
+          </h2>
+          <div class="helper">${ruleText}</div>
+          <div class="stats">
+            <div class="stat"><div class="k">${t('整体准确率', 'Overall Accuracy')}</div><div class="v">${(overall * 100).toFixed(2)}%</div></div>
+
+            <div class="stat">
+              <div class="k">${t('个人目标准确率', 'Personal Target Accuracy')}</div>
+              <div class="v">
+                <input type="number" class="target-input" value="90" min="0" step="0.01" style="width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db;">
+              </div>
+            </div>
+
+            <div class="stat">
+              <div class="k">${t('当前目标', 'Current Target')}</div>
+              <div class="v target-summary">90.00%</div>
+            </div>
+
+            <div class="stat">
+              <div class="k">${t('达标状态', 'Status')}</div>
+              <div class="v target-status">${statusText}</div>
+            </div>
+
+            <div class="stat"><div class="k">${t('总题数', 'Total Questions')}</div><div class="v">${detailRows.length}</div></div>
+            <div class="stat"><div class="k">${t('平均原始分数', 'Avg. Raw Score')}</div><div class="v">${avgRaw.toFixed(2)}</div></div>
+            <div class="stat"><div class="k">${t('平均最终分数', 'Avg. Final Score')}</div><div class="v">${avgFinal.toFixed(2)}</div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>${t('行号', 'Row')}</th>
+                  <th>${t('搜索词', 'Query')}</th>
+                  <th>${escapeHtml(normalizeCol(startCol.value))}:${escapeHtml(normalizeCol(endCol.value))} ${t('匹配数量', 'Match Count')}</th>
+                  <th>${extraHeader}</th>
+                  <th>${t('最终分数（原始+额外）', 'Final Score (Raw + Extra)')}</th>
+                  <th>${t('每题准确率', 'Accuracy per Question')}</th>
+                  <th>${t('状态', 'Status')}</th>
+                  <th>${t('错误栏位', 'Mismatch Columns')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(showErrorsOnly ? detailRows.filter(r => !r.isCorrect) : detailRows).map(r => `
+                  <tr class="${r.isCorrect ? 'row-good' : 'row-bad'}">
+                    <td>${r.rowNum}</td>
+                    <td>${escapeHtml(String(r.query))}</td>
+                    <td>${r.compareScore}</td>
+                    <td>${r.extraScore}</td>
+                    <td class="${r.isCorrect ? 'accuracy-good' : 'accuracy-bad'}">${r.finalScore}</td>
+                    <td class="${r.isCorrect ? 'accuracy-good' : 'accuracy-bad'}">${(r.accuracy * 100).toFixed(2)}%</td>
+                    <td class="${r.isCorrect ? 'accuracy-good' : 'accuracy-bad'}">
+                      ${r.isCorrect ? t('Correct', 'Correct') : t('Needs Review', 'Needs Review')}
+                    </td>
+                    <td class="${r.isCorrect ? '' : 'accuracy-bad'}">
+                      ${r.mismatchColumns.length ? r.mismatchColumns.join(', ') : '-'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        results.appendChild(card);
+
+        updateTargetStatus(card, overall * 100);
+
+        const targetInput = card.querySelector('.target-input');
+        targetInput.addEventListener('input', () => {
+          updateTargetStatus(card, overall * 100);
+        });
+      });
+    }
+
+    let lastResultsData = null;
+
+    langZh.addEventListener('click', () => {
+      currentLang = 'zh';
+  
+    exportBtn.addEventListener('click', () => {
+      try {
+        if (!lastResultsData || !lastResultsData.length) {
+          throw new Error(t('请先完成计算，再导出结果。', 'Please calculate the results before exporting.'));
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = lastResultsData.map((item, index) => ({
+          [t('答题人工作表', 'Answer Sheet')]: item.answerName,
+          [t('整体准确率', 'Overall Accuracy')]: `${(item.overall * 100).toFixed(2)}%`,
+          [t('目标准确率', 'Target Accuracy')]: `${document.querySelectorAll('.result-card')[index]?.dataset.target || '90'}%`,
+          [t('达标状态', 'Status')]: document.querySelectorAll('.result-card')[index]?.dataset.targetMet === 'true'
+            ? t('已达标', 'Target Met')
+            : t('未达标', 'Target Not Met'),
+          [t('总题数', 'Total Questions')]: item.detailRows.length,
+          [t('平均原始分数', 'Avg. Raw Score')]: Number(item.avgRaw.toFixed(2)),
+          [t('平均最终分数', 'Avg. Final Score')]: Number(item.avgFinal.toFixed(2)),
+        }));
+
+        const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, summarySheet, t('汇总', 'Summary'));
+
+        lastResultsData.forEach(item => {
+          const detailRows = item.detailRows.map(r => ({
+            [t('行号', 'Row')]: r.rowNum,
+            [t('搜索词', 'Query')]: r.query,
+            [`${normalizeCol(startCol.value)}:${normalizeCol(endCol.value)} ${t('匹配数量', 'Match Count')}`]: r.compareScore,
+            [item.extraIdx !== null ? `${normalizeCol(extraCol.value)} ${t('列分数', 'Extra Score')}` : t('额外分数', 'Extra Score')]: r.extraScore,
+            [t('最终分数（原始+额外）', 'Final Score (Raw + Extra)')]: r.finalScore,
+            [t('每题准确率', 'Accuracy per Question')]: `${(r.accuracy * 100).toFixed(2)}%`,
+            [t('状态', 'Status')]: r.isCorrect ? t('Correct', 'Correct') : t('Needs Review', 'Needs Review'),
+            [t('错误栏位', 'Mismatch Columns')]: r.mismatchColumns.length ? r.mismatchColumns.join(', ') : '-',
+          }));
+
+          const ws = XLSX.utils.json_to_sheet(detailRows);
+          let safeName = String(item.answerName).replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || t('明细', 'Details');
+          XLSX.utils.book_append_sheet(wb, ws, safeName);
+        });
+
+        const date = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const filename = `qa_accuracy_results_${date.getFullYear()}${pad(date.getMonth()+1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.xlsx`;
+        XLSX.writeFile(wb, filename);
+        setMessage(calcMessage, t('结果已导出。', 'Results exported.'), 'ok');
+      } catch (err) {
+        setMessage(calcMessage, err.message, 'bad');
+      }
+    });
+
+    renderStaticText();
+      if (lastResultsData) renderResults(lastResultsData);
+    });
+
+    langEn.addEventListener('click', () => {
+      currentLang = 'en';
+  
+    exportBtn.addEventListener('click', () => {
+      try {
+        if (!lastResultsData || !lastResultsData.length) {
+          throw new Error(t('请先完成计算，再导出结果。', 'Please calculate the results before exporting.'));
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = lastResultsData.map((item, index) => ({
+          [t('答题人工作表', 'Answer Sheet')]: item.answerName,
+          [t('整体准确率', 'Overall Accuracy')]: `${(item.overall * 100).toFixed(2)}%`,
+          [t('目标准确率', 'Target Accuracy')]: `${document.querySelectorAll('.result-card')[index]?.dataset.target || '90'}%`,
+          [t('达标状态', 'Status')]: document.querySelectorAll('.result-card')[index]?.dataset.targetMet === 'true'
+            ? t('已达标', 'Target Met')
+            : t('未达标', 'Target Not Met'),
+          [t('总题数', 'Total Questions')]: item.detailRows.length,
+          [t('平均原始分数', 'Avg. Raw Score')]: Number(item.avgRaw.toFixed(2)),
+          [t('平均最终分数', 'Avg. Final Score')]: Number(item.avgFinal.toFixed(2)),
+        }));
+
+        const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, summarySheet, t('汇总', 'Summary'));
+
+        lastResultsData.forEach(item => {
+          const detailRows = item.detailRows.map(r => ({
+            [t('行号', 'Row')]: r.rowNum,
+            [t('搜索词', 'Query')]: r.query,
+            [`${normalizeCol(startCol.value)}:${normalizeCol(endCol.value)} ${t('匹配数量', 'Match Count')}`]: r.compareScore,
+            [item.extraIdx !== null ? `${normalizeCol(extraCol.value)} ${t('列分数', 'Extra Score')}` : t('额外分数', 'Extra Score')]: r.extraScore,
+            [t('最终分数（原始+额外）', 'Final Score (Raw + Extra)')]: r.finalScore,
+            [t('每题准确率', 'Accuracy per Question')]: `${(r.accuracy * 100).toFixed(2)}%`,
+            [t('状态', 'Status')]: r.isCorrect ? t('Correct', 'Correct') : t('Needs Review', 'Needs Review'),
+            [t('错误栏位', 'Mismatch Columns')]: r.mismatchColumns.length ? r.mismatchColumns.join(', ') : '-',
+          }));
+
+          const ws = XLSX.utils.json_to_sheet(detailRows);
+          let safeName = String(item.answerName).replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || t('明细', 'Details');
+          XLSX.utils.book_append_sheet(wb, ws, safeName);
+        });
+
+        const date = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const filename = `qa_accuracy_results_${date.getFullYear()}${pad(date.getMonth()+1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.xlsx`;
+        XLSX.writeFile(wb, filename);
+        setMessage(calcMessage, t('结果已导出。', 'Results exported.'), 'ok');
+      } catch (err) {
+        setMessage(calcMessage, err.message, 'bad');
+      }
+    });
+
+    renderStaticText();
+      if (lastResultsData) renderResults(lastResultsData);
+    });
+
+
+    toggleErrorsBtn.addEventListener('click', () => {
+      showErrorsOnly = !showErrorsOnly;
+      renderStaticText();
+      if (lastResultsData) renderResults(lastResultsData);
+    });
+
+    preset1Btn.addEventListener('click', () => {
       startCol.value = 'C';
       endCol.value = 'F';
       extraCol.value = 'G';
@@ -366,10 +690,10 @@
       startRow.value = '2';
       endRow.value = '';
       queryCol.value = 'A';
-      setMessage(calcMessage, '已載入範例 1。', 'ok');
+      setMessage(calcMessage, t('已加载示例 1。', 'Example 1 loaded.'), 'ok');
     });
 
-    document.getElementById('preset2Btn').addEventListener('click', () => {
+    preset2Btn.addEventListener('click', () => {
       startCol.value = 'B';
       endCol.value = 'R';
       extraCol.value = 'U';
@@ -377,7 +701,7 @@
       startRow.value = '2';
       endRow.value = '';
       queryCol.value = 'A';
-      setMessage(calcMessage, '已載入範例 2。', 'ok');
+      setMessage(calcMessage, t('已加载示例 2。', 'Example 2 loaded.'), 'ok');
     });
 
     fileInput.addEventListener('change', async (event) => {
@@ -388,44 +712,49 @@
         workbook = XLSX.read(data, { type: 'array' });
         fillSheetOptions(workbook.SheetNames);
         calcBtn.disabled = false;
-        setMessage(loadMessage, `已讀取檔案：${file.name}。目前版本是 v2 重新製作版。`, 'ok');
+        exportBtn.disabled = true;
+        lastResultsData = null;
+        results.innerHTML = '';
+        setMessage(loadMessage, t(`已读取文件：${file.name}。`, `File loaded: ${file.name}.`), 'ok');
       } catch (err) {
         calcBtn.disabled = true;
-        setMessage(loadMessage, '讀取 Excel 失敗：' + err.message, 'bad');
+        setMessage(loadMessage, t('读取 Excel 失败：', 'Failed to read Excel: ') + err.message, 'bad');
       }
     });
 
     calcBtn.addEventListener('click', () => {
       results.innerHTML = '';
+      lastResultsData = null;
+      exportBtn.disabled = true;
       setMessage(calcMessage, '');
       try {
-        if (!workbook) throw new Error('請先上傳 Excel 檔案。');
+        if (!workbook) throw new Error(t('请先上传 Excel 文件。', 'Please upload an Excel file first.'));
 
         const qaName = qaSheet.value;
         const answerNames = getSelectedValues(answerSheets);
-        if (!qaName) throw new Error('請選擇 QA 工作表。');
-        if (!answerNames.length) throw new Error('請至少選擇 1 個答題人工作表。');
+        if (!qaName) throw new Error(t('请选择 QA 工作表。', 'Please select a QA sheet.'));
+        if (!answerNames.length) throw new Error(t('请至少选择 1 个答题人工作表。', 'Please select at least 1 answer sheet.'));
 
         const startIdx = colToIndex(startCol.value);
         const endIdx = colToIndex(endCol.value);
-        const extraIdx = colToIndex(extraCol.value);
+        const extraIdx = normalizeCol(extraCol.value) ? colToIndex(extraCol.value) : null;
         const queryIdx = colToIndex(queryCol.value);
         const startRowNum = Number(startRow.value);
         const endRowNum = endRow.value ? Number(endRow.value) : null;
         const fullScoreNum = Number(fullScore.value);
 
-        if (!Number.isFinite(startRowNum) || startRowNum < 1) throw new Error('開始列必須是大於 0 的數字。');
-        if (endRowNum !== null && (!Number.isFinite(endRowNum) || endRowNum < startRowNum)) throw new Error('結束列必須大於或等於開始列。');
-        if (!Number.isFinite(fullScoreNum) || fullScoreNum <= 0) throw new Error('每題滿分必須大於 0。');
-        if (startIdx > endIdx) throw new Error('比對起始欄不能大於比對結束欄。');
+        if (!Number.isFinite(startRowNum) || startRowNum < 1) throw new Error(t('开始行必须是大于 0 的数字。', 'Start row must be a number greater than 0.'));
+        if (endRowNum !== null && (!Number.isFinite(endRowNum) || endRowNum < startRowNum)) throw new Error(t('结束行必须大于或等于开始行。', 'End row must be greater than or equal to start row.'));
+        if (!Number.isFinite(fullScoreNum) || fullScoreNum <= 0) throw new Error(t('每题满分必须大于 0。', 'Full score must be greater than 0.'));
+        if (startIdx > endIdx) throw new Error(t('比对起始列不能大于比对结束列。', 'Start column cannot be greater than end column.'));
 
         const qaRows = getSheetRows(qaName);
         const lastAuto = getLastUsedRow(qaRows, startIdx, endIdx, queryIdx, extraIdx);
         const finalEndRow = endRowNum || lastAuto;
 
-        if (finalEndRow < startRowNum) throw new Error('找不到可計算的資料列。');
+        if (finalEndRow < startRowNum) throw new Error(t('找不到可计算的数据行。', 'No valid data rows found for calculation.'));
 
-        answerNames.forEach(answerName => {
+        const cardsData = answerNames.map(answerName => {
           const ansRows = getSheetRows(answerName);
           const detailRows = [];
 
@@ -434,18 +763,34 @@
             const ansRow = ansRows[rowNum - 1] || [];
 
             let compareScore = 0;
+            const mismatchColumns = [];
+
+            function indexToCol(index) {
+              let col = '';
+              let n = index + 1;
+              while (n > 0) {
+                let rem = (n - 1) % 26;
+                col = String.fromCharCode(65 + rem) + col;
+                n = Math.floor((n - 1) / 26);
+              }
+              return col;
+            }
+
             for (let c = startIdx; c <= endIdx; c++) {
               const qaVal = qaRow[c] ?? '';
               const ansVal = ansRow[c] ?? '';
+
               if (String(qaVal).trim() === String(ansVal).trim()) {
                 compareScore += 1;
+              } else {
+                mismatchColumns.push(indexToCol(c));
               }
             }
 
-            const extraScore = parseScoreValue(ansRow[extraIdx]);
-            const originalScore = compareScore + extraScore;
-            const accuracy = originalScore / fullScoreNum;
-            const query = ansRow[queryIdx] || qaRow[queryIdx] || `第 ${rowNum} 列`;
+            const extraScore = extraIdx === null ? 0 : parseScoreValue(ansRow[extraIdx]);
+            const finalScore = compareScore + extraScore;
+            const accuracy = finalScore / fullScoreNum;
+            const query = ansRow[queryIdx] || qaRow[queryIdx] || t(`第 ${rowNum} 行`, `Row ${rowNum}`);
 
             const isMeaningful = String(query).trim() !== '' || compareScore !== 0 || extraScore !== 0;
             if (!isMeaningful) continue;
@@ -455,81 +800,81 @@
               query,
               compareScore,
               extraScore,
-              originalScore,
+              finalScore,
               accuracy,
+              mismatchColumns,
+              isCorrect: accuracy >= 1
             });
           }
 
-          const overall = detailRows.length
-            ? detailRows.reduce((sum, r) => sum + r.accuracy, 0) / detailRows.length
-            : 0;
-          const avgRaw = detailRows.length
-            ? detailRows.reduce((sum, r) => sum + r.compareScore, 0) / detailRows.length
-            : 0;
-          const avgFinal = detailRows.length
-            ? detailRows.reduce((sum, r) => sum + r.originalScore, 0) / detailRows.length
-            : 0;
+          const overall = detailRows.length ? detailRows.reduce((sum, r) => sum + r.accuracy, 0) / detailRows.length : 0;
+          const avgRaw = detailRows.length ? detailRows.reduce((sum, r) => sum + r.compareScore, 0) / detailRows.length : 0;
+          const avgFinal = detailRows.length ? detailRows.reduce((sum, r) => sum + r.finalScore, 0) / detailRows.length : 0;
 
-          const card = document.createElement('div');
-          card.className = 'card result-card';
-          card.innerHTML = `
-            <h2>
-              <span>${escapeHtml(answerName)}</span>
-              <span class="big-acc">整體準確率：${(overall * 100).toFixed(2)}%</span>
-            </h2>
-            <div class="helper">
-              已計算 ${detailRows.length} 題｜規則：原始分數 = ${escapeHtml(normalizeCol(startCol.value))}:${escapeHtml(normalizeCol(endCol.value))} 比對相同數 + ${escapeHtml(normalizeCol(extraCol.value))} 欄分數；每題準確率 = 原始分數 ÷ ${fullScoreNum}
-            </div>
-            <div class="stats">
-              <div class="stat"><div class="k">整體準確率</div><div class="v">${(overall * 100).toFixed(2)}%</div></div>
-              <div class="stat"><div class="k">總題數</div><div class="v">${detailRows.length}</div></div>
-              <div class="stat"><div class="k">平均原始分數</div><div class="v">${avgRaw.toFixed(2)}</div></div>
-              <div class="stat"><div class="k">平均原始分數</div><div class="v">${avgFinal.toFixed(2)}</div></div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>列號</th>
-                    <th>搜尋詞</th>
-                    <th>${escapeHtml(normalizeCol(startCol.value))}:${escapeHtml(normalizeCol(endCol.value))} 比對相同數</th>
-                    <th>${escapeHtml(normalizeCol(extraCol.value))} 欄分數</th>
-                    <th>原始分數（比對+額外）</th>
-                    <th>每題準確率</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${detailRows.map(r => `
-                    <tr>
-                      <td>${r.rowNum}</td>
-                      <td>${escapeHtml(String(r.query))}</td>
-                      <td>${r.compareScore}</td>
-                      <td>${r.extraScore}</td>
-                      <td>${r.originalScore}</td>
-                      <td>${(r.accuracy * 100).toFixed(2)}%</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          `;
-          results.appendChild(card);
+          return { answerName, detailRows, overall, avgRaw, avgFinal, fullScoreNum, extraIdx, targetAccuracyNum: 90, targetMet: overall * 100 >= 90 };
         });
 
-        setMessage(calcMessage, '計算完成。這一版使用的公式是：原始分數 = 比對相同數 + 額外分數欄；每題準確率 = 原始分數 / 滿分。', 'ok');
+        lastResultsData = cardsData;
+        renderResults(cardsData);
+        exportBtn.disabled = false;
+        setMessage(calcMessage, t('计算完成。系统已根据目标准确率显示是否达标；额外分数列为选填，没填时会自动按 0。', 'Calculation complete. The tool now shows whether the target accuracy is met. The extra score column is optional and defaults to 0 when blank.'), 'ok');
       } catch (err) {
         setMessage(calcMessage, err.message, 'bad');
       }
     });
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
+
+    exportBtn.addEventListener('click', () => {
+      try {
+        if (!lastResultsData || !lastResultsData.length) {
+          throw new Error(t('请先完成计算，再导出结果。', 'Please calculate the results before exporting.'));
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = lastResultsData.map((item, index) => ({
+          [t('答题人工作表', 'Answer Sheet')]: item.answerName,
+          [t('整体准确率', 'Overall Accuracy')]: `${(item.overall * 100).toFixed(2)}%`,
+          [t('目标准确率', 'Target Accuracy')]: `${document.querySelectorAll('.result-card')[index]?.dataset.target || '90'}%`,
+          [t('达标状态', 'Status')]: document.querySelectorAll('.result-card')[index]?.dataset.targetMet === 'true'
+            ? t('已达标', 'Target Met')
+            : t('未达标', 'Target Not Met'),
+          [t('总题数', 'Total Questions')]: item.detailRows.length,
+          [t('平均原始分数', 'Avg. Raw Score')]: Number(item.avgRaw.toFixed(2)),
+          [t('平均最终分数', 'Avg. Final Score')]: Number(item.avgFinal.toFixed(2)),
+        }));
+
+        const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, summarySheet, t('汇总', 'Summary'));
+
+        lastResultsData.forEach(item => {
+          const detailRows = item.detailRows.map(r => ({
+            [t('行号', 'Row')]: r.rowNum,
+            [t('搜索词', 'Query')]: r.query,
+            [`${normalizeCol(startCol.value)}:${normalizeCol(endCol.value)} ${t('匹配数量', 'Match Count')}`]: r.compareScore,
+            [item.extraIdx !== null ? `${normalizeCol(extraCol.value)} ${t('列分数', 'Extra Score')}` : t('额外分数', 'Extra Score')]: r.extraScore,
+            [t('最终分数（原始+额外）', 'Final Score (Raw + Extra)')]: r.finalScore,
+            [t('每题准确率', 'Accuracy per Question')]: `${(r.accuracy * 100).toFixed(2)}%`,
+            [t('状态', 'Status')]: r.isCorrect ? t('Correct', 'Correct') : t('Needs Review', 'Needs Review'),
+            [t('错误栏位', 'Mismatch Columns')]: r.mismatchColumns.length ? r.mismatchColumns.join(', ') : '-',
+          }));
+
+          const ws = XLSX.utils.json_to_sheet(detailRows);
+          let safeName = String(item.answerName).replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || t('明细', 'Details');
+          XLSX.utils.book_append_sheet(wb, ws, safeName);
+        });
+
+        const date = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const filename = `qa_accuracy_results_${date.getFullYear()}${pad(date.getMonth()+1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.xlsx`;
+        XLSX.writeFile(wb, filename);
+        setMessage(calcMessage, t('结果已导出。', 'Results exported.'), 'ok');
+      } catch (err) {
+        setMessage(calcMessage, err.message, 'bad');
+      }
+    });
+
+    renderStaticText();
   </script>
 </body>
 </html>
